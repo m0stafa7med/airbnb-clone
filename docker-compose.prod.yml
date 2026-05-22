@@ -41,6 +41,8 @@ services:
   frontend:
     build: ./airbnb-frontend
     restart: unless-stopped
+    depends_on:
+      - backend
     networks:
       - app-network
       - traefik-net
