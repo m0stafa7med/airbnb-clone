@@ -36,14 +36,7 @@ services:
       AUTH0_ROLE_LANDLORD_ID: ${AUTH0_ROLE_LANDLORD_ID}
     networks:
       - app-network
-      - traefik-net
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.airbnb-backend.rule=Host(`airbnb.mostafadarwesh.com`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.airbnb-backend.entrypoints=websecure"
-      - "traefik.http.routers.airbnb-backend.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.airbnb-backend.priority=2"
-      - "traefik.http.services.airbnb-backend.loadbalancer.server.port=8081"
+    # No Traefik labels — backend is reached internally via nginx /api/ proxy.
 
   frontend:
     build: ./airbnb-frontend
@@ -57,8 +50,6 @@ services:
       - "traefik.http.routers.airbnb-frontend.entrypoints=websecure"
       - "traefik.http.routers.airbnb-frontend.tls.certresolver=letsencrypt"
       - "traefik.http.services.airbnb-frontend.loadbalancer.server.port=80"
-      # Lower priority so /api, /oauth2, /login routes match backend first
-      - "traefik.http.routers.airbnb-frontend.priority=1"
 
 volumes:
   postgres_data:
