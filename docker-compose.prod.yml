@@ -44,11 +44,6 @@ services:
       - "traefik.http.routers.airbnb-backend.tls.certresolver=letsencrypt"
       - "traefik.http.routers.airbnb-backend.priority=2"
       - "traefik.http.services.airbnb-backend.loadbalancer.server.port=8081"
-      # Buffer the whole request before forwarding — avoids HTTP/2 -> HTTP/1.1
-      # streaming hand-off that was cutting off multipart uploads mid-stream.
-      - "traefik.http.routers.airbnb-backend.middlewares=airbnb-backend-buffer"
-      - "traefik.http.middlewares.airbnb-backend-buffer.buffering.maxRequestBodyBytes=104857600"   # 100 MB
-      - "traefik.http.middlewares.airbnb-backend-buffer.buffering.memRequestBodyBytes=2097152"     # 2 MB in memory, rest spills to disk
 
   frontend:
     build: ./airbnb-frontend
