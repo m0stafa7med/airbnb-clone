@@ -13,9 +13,9 @@ A full-stack Airbnb-like property rental platform built with Spring Boot and Ang
 | Backend | Java 17, Spring Boot 3.3.5 |
 | Frontend | Angular 18, PrimeNG |
 | Database | PostgreSQL 16 |
-| Auth | Auth0 / Okta OAuth2 |
-| Reverse Proxy | Traefik |
-| CI/CD | GitHub Actions → GHCR |
+| Auth | Auth0 (SPA login, backend validates JWTs) |
+| Reverse Proxy | Traefik (TLS) → nginx in the frontend container (`/api/*` → backend) |
+| CI/CD | GitHub Actions → SSH → `docker compose build` on the server |
 
 ---
 
@@ -36,7 +36,7 @@ A full-stack Airbnb-like property rental platform built with Spring Boot and Ang
 - Booking system with availability calendar
 - Role-based access (Landlord / Tenant)
 - Auto SSL via Traefik + Let's Encrypt
-- CI/CD: push to `master` → builds Docker images → deploys to VPS
+- CI/CD: push to `master` → server pulls and rebuilds the containers
 
 ---
 
@@ -75,8 +75,10 @@ cd airbnb-backend
 docker compose -f compose.yaml up -d
 ```
 
-**Start the backend:**
+**Start the backend** (needs the Auth0 variables from `.env.example` exported in your shell):
 ```bash
+export AUTH0_ISSUER=https://airbnb-backend.us.auth0.com/ AUTH0_AUDIENCE=https://airbnb-api \
+       AUTH0_CLIENT_ID=... AUTH0_CLIENT_SECRET=... AUTH0_ROLE_LANDLORD_ID=...
 ./mvnw spring-boot:run
 # Runs on http://localhost:8081
 ```
@@ -93,9 +95,19 @@ npm start
 
 ## Production Deployment
 
-### 1. Add GitHub Secrets
+Production runs on a VPS that already hosts a shared Traefik container (external network `traefik-net`) and a monitoring stack (external network `monitoring-net`, Prometheus scrapes the backend's `/actuator/prometheus`).
 
-Go to **Settings → Secrets and variables → Actions**:
+```
+Browser ─TLS─▶ Traefik ─▶ frontend (nginx :80)
+                            ├── /api/*  ─▶ backend:8081 ─▶ postgres:5432
+                            └── /*      ─▶ Angular SPA
+```
+
+Only the frontend is exposed through Traefik; the backend and database are reachable only on the internal docker network.
+
+### 1. GitHub Secrets
+
+**Settings → Secrets and variables → Actions**:
 
 | Secret | Description |
 |--------|-------------|
@@ -103,30 +115,25 @@ Go to **Settings → Secrets and variables → Actions**:
 | `VPS_USER` | SSH username |
 | `VPS_SSH_KEY` | Private SSH key content |
 
-### 2. Create `.env` on the server
+### 2. One-time server setup
 
 ```bash
-mkdir -p /opt/airbnb
-nano /opt/airbnb/.env
+mkdir -p ~/projects && cd ~/projects
+git clone --recurse-submodules git@github.com:m0stafa7med/airbnb-clone.git
+cd airbnb-clone
+cp .env.example .env   # then fill in real values
 ```
 
-```env
-POSTGRES_DB=airbnb_backend
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_strong_password
-
-OKTA_OAUTH2_ISSUER=https://airbnb-backend.us.auth0.com/
-OKTA_OAUTH2_CLIENT_ID=your_client_id
-OKTA_OAUTH2_CLIENT_SECRET=your_client_secret
-AUTH0_ROLE_LANDLORD_ID=your_role_id
-```
+See [`.env.example`](.env.example) for the variables (`POSTGRES_*`, `AUTH0_*`).
 
 ### 3. Push to master
 
-The pipeline automatically:
-1. Builds and pushes Docker images to `ghcr.io/m0stafa7med/`
-2. SCPs `docker-compose.prod.yml` to the server
-3. Pulls new images and restarts services
+The workflow SSHes into the server and, in `~/projects/airbnb-clone`:
+1. `git pull` the parent repo and checks out the **pinned** submodule commits
+2. `docker compose -f docker-compose.prod.yml up -d --build`
+3. prunes dangling images
+
+To ship a backend/frontend change: commit and push it in the submodule repo, then commit the updated submodule pointer here and push.
 
 ---
 
@@ -135,8 +142,8 @@ The pipeline automatically:
 ```
 push to master
     │
-    ├── build-backend   →  ghcr.io/m0stafa7med/airbnb-backend:latest
-    ├── build-frontend  →  ghcr.io/m0stafa7med/airbnb-frontend:latest
-    │
-    └── deploy  →  SCP compose file  →  SSH pull & restart
+    └── deploy (SSH)
+          ├── git pull + git submodule update --init (pinned commits)
+          ├── docker compose build + up -d
+          └── docker image prune
 ```

@@ -19,9 +19,12 @@ jobs:
           script: |
             cd ~/projects/airbnb-clone
 
-            # Pull latest changes with submodules
-            git pull origin master --recurse-submodules
-            git submodule update --remote --merge
+            # Pull the parent repo, then check out exactly the submodule
+            # commits it pins (not each submodule's latest master), so what
+            # ships is what was reviewed and committed here.
+            git pull --ff-only origin master
+            git submodule sync --recursive
+            git submodule update --init --recursive
 
             # Rebuild and restart containers
             docker compose -f docker-compose.prod.yml up -d --build --remove-orphans

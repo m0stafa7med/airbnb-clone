@@ -36,6 +36,7 @@ services:
       AUTH0_ROLE_LANDLORD_ID: ${AUTH0_ROLE_LANDLORD_ID}
     networks:
       - app-network
+      - monitoring-net
     # No Traefik labels — backend is reached internally via nginx /api/ proxy.
 
   frontend:
@@ -60,4 +61,6 @@ networks:
   app-network:
     driver: bridge
   traefik-net:
+    external: true
+  monitoring-net:
     external: true
