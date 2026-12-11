@@ -6,6 +6,18 @@ A full-stack Airbnb-like property rental platform built with Spring Boot and Ang
 
 ---
 
+## Screenshots
+
+**Listing page**
+
+![Listing page](images/listing-page.webp)
+
+**Search: choosing a destination**
+
+![Search dialog](images/search-location-dialog.webp)
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -46,6 +58,7 @@ A full-stack Airbnb-like property rental platform built with Spring Boot and Ang
 airbnb-clone/
 ├── airbnb-backend/          # Spring Boot API (submodule)
 ├── airbnb-frontend/         # Angular app (submodule)
+├── images/                  # Screenshots used in this README
 ├── postgres/
 │   └── init.sql             # Creates airbnb_backend schema on first boot
 ├── docker-compose.prod.yml  # Production services
